@@ -22,9 +22,10 @@ export interface SharedWebglPreviewHost {
   THREE: THREE_MODULE;
   renderer: ThreeNamespace.WebGLRenderer;
   canvas: HTMLCanvasElement;
-  envTexture: ThreeNamespace.Texture;
+  envTexture: ThreeNamespace.Texture | null;
   width: number;
   height: number;
+  isSoftware?: boolean;
 }
 
 export interface MotionRenderer3DPrepareOptions {

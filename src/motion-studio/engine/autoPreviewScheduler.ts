@@ -100,19 +100,24 @@ async function getSharedWebglHost(): Promise<SharedWebglPreviewHost | null> {
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
         renderer.toneMappingExposure = 1.08;
 
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        const roomEnv = new RoomEnvironment();
-        const envRT = pmrem.fromScene(roomEnv, 0.04);
-        roomEnv.dispose();
-        pmrem.dispose();
+        let envTexture: import('three').Texture | null = null;
+        if (!isSoftware) {
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          const roomEnv = new RoomEnvironment();
+          const envRT = pmrem.fromScene(roomEnv, 0.04);
+          roomEnv.dispose();
+          pmrem.dispose();
+          envTexture = envRT.texture;
+        }
 
         return {
           THREE,
           renderer,
           canvas,
-          envTexture: envRT.texture,
+          envTexture,
           width: AUTO_PREVIEW_WIDTH,
           height: AUTO_PREVIEW_HEIGHT,
+          isSoftware,
         };
       } catch {
         return null;
@@ -145,6 +150,11 @@ class AutoPreviewScheduler {
   private paused = false;
   private roundRobinCursor = 0;
   private pauseListeners = new Set<(paused: boolean) => void>();
+  private isSoftwareMode = false;
+  private slowFrameMode = false;
+  private lastGlobalRenderAt = 0;
+  private prepareQueue: CardSlot[] = [];
+  private preparingLoopRunning = false;
 
   private ensureObserver(): IntersectionObserver | null {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
@@ -163,7 +173,7 @@ class AutoPreviewScheduler {
                 window.clearTimeout(slot.offscreenTimer);
                 slot.offscreenTimer = null;
               }
-              void this.prepareSlot(slot);
+              this.enqueuePrepare(slot);
               this.ensureLoop();
             } else if (slot.offscreenTimer === null) {
               // Release offscreen 3D geometries/materials after 6s to keep GPU memory tight
@@ -184,6 +194,39 @@ class AutoPreviewScheduler {
     return this.observer;
   }
 
+  private enqueuePrepare(slot: CardSlot): void {
+    if (slot.disposed || slot.ready || slot.preparing) return;
+    if (!this.prepareQueue.includes(slot)) {
+      this.prepareQueue.push(slot);
+    }
+    if (!this.preparingLoopRunning) {
+      void this.drainPrepareQueue();
+    }
+  }
+
+  private async drainPrepareQueue(): Promise<void> {
+    if (this.preparingLoopRunning) return;
+    this.preparingLoopRunning = true;
+    try {
+      while (this.prepareQueue.length > 0) {
+        const next = this.prepareQueue.shift();
+        if (!next || next.disposed || !next.visible || next.ready || next.preparing) {
+          continue;
+        }
+        await this.prepareSlot(next);
+        // Yield a frame between slot initializations so UI clicks/scrolls stay responsive
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, this.isSoftwareMode || this.slowFrameMode ? 24 : 8);
+        });
+      }
+    } finally {
+      this.preparingLoopRunning = false;
+      if (this.prepareQueue.length > 0) {
+        void this.drainPrepareQueue();
+      }
+    }
+  }
+
   private async prepareSlot(slot: CardSlot): Promise<void> {
     if (slot.disposed || slot.ready || slot.preparing) return;
     slot.preparing = true;
@@ -196,6 +239,10 @@ class AutoPreviewScheduler {
           : Promise.resolve(null),
       ]);
       if (slot.disposed) return;
+
+      if (sharedHost?.isSoftware) {
+        this.isSoftwareMode = true;
+      }
 
       const count = Math.max(
         1,
@@ -216,7 +263,10 @@ class AutoPreviewScheduler {
         AUTO_PREVIEW_WIDTH,
         AUTO_PREVIEW_HEIGHT,
         sharedHost
-          ? { sharedHost, textureSize: [280, 360] }
+          ? {
+              sharedHost,
+              textureSize: sharedHost.isSoftware ? [180, 232] : [280, 360],
+            }
           : undefined
       );
 
@@ -232,7 +282,12 @@ class AutoPreviewScheduler {
       // Render an expressive initial frame immediately, synced with playback clock
       const dur = Math.max(4, slot.template.durationSec);
       const initTime = ((performance.now() / 1000) + slot.phaseOffsetSec) % dur;
+      const t0 = performance.now();
       renderer.renderFrame(slot.canvas, initTime);
+      const elapsed = performance.now() - t0;
+      if (elapsed > 35) {
+        this.slowFrameMode = true;
+      }
       slot.lastRenderedAt = performance.now();
       slot.onReady?.();
       this.ensureLoop();
@@ -266,21 +321,38 @@ class AutoPreviewScheduler {
         return;
       }
 
-      // Render up to 4 cards per RAF frame with >=45ms interval per card (~20fps each)
-      // so scrolling remains buttery 60Hz even on mobile!
-      const maxPerTick = Math.min(visibleReady.length, 4);
+      const throttled = this.isSoftwareMode || this.slowFrameMode;
+      if (throttled && now - this.lastGlobalRenderAt < 85) {
+        this.rafId = requestAnimationFrame(tick);
+        return;
+      }
+
+      // Render up to 3 cards (or 1 on software/slow WebGL) per RAF frame within a 14ms budget
+      // so scrolling and clicks remain responsive.
+      const maxPerTick = Math.min(visibleReady.length, throttled ? 1 : 3);
+      const minInterval = throttled ? 220 : 46;
+      const frameStart = performance.now();
       let rendered = 0;
       const total = visibleReady.length;
 
       for (let step = 0; step < total && rendered < maxPerTick; step += 1) {
         const idx = (this.roundRobinCursor + step) % total;
         const slot = visibleReady[idx];
-        if (now - slot.lastRenderedAt >= 46 && slot.renderer) {
+        if (now - slot.lastRenderedAt >= minInterval && slot.renderer) {
           const dur = Math.max(4, slot.template.durationSec);
           const t = ((now / 1000) + slot.phaseOffsetSec) % dur;
+          const t0 = performance.now();
           slot.renderer.renderFrame(slot.canvas, t);
+          const elapsed = performance.now() - t0;
+          if (elapsed > 35) {
+            this.slowFrameMode = true;
+          }
           slot.lastRenderedAt = now;
+          this.lastGlobalRenderAt = now;
           rendered += 1;
+          if (performance.now() - frameStart > 14) {
+            break;
+          }
         }
       }
 
@@ -322,7 +394,7 @@ class AutoPreviewScheduler {
       obs.observe(canvas);
     } else {
       slot.visible = true;
-      void this.prepareSlot(slot);
+      this.enqueuePrepare(slot);
     }
 
     return () => this.unregister(canvas);

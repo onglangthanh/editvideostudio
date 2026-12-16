@@ -43,13 +43,153 @@ interface UnifiedTemplateBrowserModalProps {
   onImportFileSelected: (file: File) => void;
 }
 
+interface TitlePreviewSlot {
+  canvas: HTMLCanvasElement;
+  draw: (tSec: number) => void;
+  durationSec: number;
+  offsetSec: number;
+  inView: boolean;
+  lastRenderedAt: number;
+}
+
+class UniversalTitlePreviewScheduler {
+  private slots = new Map<HTMLCanvasElement, TitlePreviewSlot>();
+  private observer: IntersectionObserver | null = null;
+  private rafId: number | null = null;
+  private cursor = 0;
+
+  private ensureObserver(): IntersectionObserver | null {
+    if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+      return null;
+    }
+    if (!this.observer) {
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const canvas = entry.target as HTMLCanvasElement;
+            const slot = this.slots.get(canvas);
+            if (!slot) continue;
+            const wasInView = slot.inView;
+            slot.inView = entry.isIntersecting;
+            if (slot.inView && !wasInView) {
+              if (slot.lastRenderedAt === 0) {
+                try {
+                  const t = ((performance.now() / 1000) + slot.offsetSec) % Math.max(1, slot.durationSec);
+                  slot.draw(t);
+                  slot.lastRenderedAt = performance.now();
+                } catch {
+                  // ignore individual draw error
+                }
+              }
+              this.ensureLoop();
+            }
+          }
+        },
+        { rootMargin: '120px 0px' }
+      );
+    }
+    return this.observer;
+  }
+
+  private ensureLoop(): void {
+    if (this.rafId !== null || autoPreviewScheduler.isPaused()) return;
+    const hasActive = Array.from(this.slots.values()).some((s) => s.inView);
+    if (!hasActive) return;
+
+    const tick = (now: number) => {
+      this.rafId = null;
+      if (autoPreviewScheduler.isPaused()) return;
+
+      const active = Array.from(this.slots.values()).filter((s) => s.inView);
+      if (active.length === 0) return;
+
+      const maxPerTick = Math.min(active.length, 3);
+      let rendered = 0;
+      const total = active.length;
+
+      for (let step = 0; step < total && rendered < maxPerTick; step += 1) {
+        const idx = (this.cursor + step) % total;
+        const slot = active[idx];
+        if (now - slot.lastRenderedAt >= 58) {
+          try {
+            const t = ((now / 1000) + slot.offsetSec) % Math.max(1, slot.durationSec);
+            slot.draw(t);
+          } catch {
+            // ignore individual card draw errors
+          }
+          slot.lastRenderedAt = now;
+          rendered += 1;
+        }
+      }
+
+      this.cursor = (this.cursor + 1) % Math.max(1, total);
+      this.rafId = requestAnimationFrame(tick);
+    };
+
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  register(
+    canvas: HTMLCanvasElement,
+    draw: (tSec: number) => void,
+    durationSec: number,
+    offsetSec: number
+  ): () => void {
+    this.unregister(canvas);
+
+    const slot: TitlePreviewSlot = {
+      canvas,
+      draw,
+      durationSec,
+      offsetSec,
+      inView: false,
+      lastRenderedAt: 0,
+    };
+
+    this.slots.set(canvas, slot);
+    const obs = this.ensureObserver();
+    if (obs) {
+      obs.observe(canvas);
+    } else {
+      slot.inView = true;
+      try {
+        draw(Math.min(durationSec * 0.45, 2));
+      } catch {
+        // ignore
+      }
+      this.ensureLoop();
+    }
+
+    return () => this.unregister(canvas);
+  }
+
+  unregister(canvas: HTMLCanvasElement): void {
+    const existing = this.slots.get(canvas);
+    if (!existing) return;
+    this.observer?.unobserve(canvas);
+    this.slots.delete(canvas);
+  }
+
+  syncPauseState(paused: boolean): void {
+    if (paused) {
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else {
+      this.ensureLoop();
+    }
+  }
+}
+
+const titlePreviewScheduler = new UniversalTitlePreviewScheduler();
+
 export const LiveUniversalPreviewCanvas: React.FC<{
   template: UniversalMotionTemplate;
   aspectRatio: MotionTitleAspectRatio;
   enlarged?: boolean;
 }> = ({ template, aspectRatio, enlarged = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [inView, setInView] = useState(true);
   const [schedulerPaused, setSchedulerPaused] = useState(() =>
     !enlarged && autoPreviewScheduler.isPaused()
   );
@@ -63,6 +203,7 @@ export const LiveUniversalPreviewCanvas: React.FC<{
     setSchedulerPaused(autoPreviewScheduler.isPaused());
     return autoPreviewScheduler.subscribePause((paused) => {
       setSchedulerPaused(paused);
+      titlePreviewScheduler.syncPauseState(paused);
     });
   }, [enlarged]);
 
@@ -84,19 +225,6 @@ export const LiveUniversalPreviewCanvas: React.FC<{
   }, []);
 
   useEffect(() => {
-    const el = canvasRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]) setInView(entries[0].isIntersecting);
-      },
-      { rootMargin: '80px' }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-
-  useEffect(() => {
     if (mgTemplate && !enlarged) return; // Handled by AutoPreviewCanvas
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -105,11 +233,13 @@ export const LiveUniversalPreviewCanvas: React.FC<{
       template.canvas.dimensions.custom ?? template.canvas.customDimensions,
       mtTemplate.canvasDimensions
     );
-    const maxSide = enlarged ? 960 : 640;
+    const maxSide = enlarged ? 960 : 400;
     const scale = maxSide / Math.max(1, resolvedDims.width, resolvedDims.height);
     const w = Math.max(120, Math.round(resolvedDims.width * scale));
     const h = Math.max(120, Math.round(resolvedDims.height * scale));
-    const dpr = Math.min(2, Math.max(1.25, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1));
+    const dpr = enlarged
+      ? Math.min(2, Math.max(1.25, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1))
+      : 1;
     const physicalW = Math.round(w * dpr);
     const physicalH = Math.round(h * dpr);
     if (canvas.width !== physicalW || canvas.height !== physicalH) {
@@ -135,7 +265,7 @@ export const LiveUniversalPreviewCanvas: React.FC<{
     const draw = (tSec: number) => {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingQuality = enlarged ? 'high' : 'medium';
       ctx.clearRect(0, 0, w, h);
       if (mtTemplate.background.mode === 'transparent') {
         ctx.fillStyle = '#0B0D13';
@@ -144,15 +274,19 @@ export const LiveUniversalPreviewCanvas: React.FC<{
       renderMotionTitleAtTime(ctx, payload, w, h, tSec);
     };
 
-    if ((!inView || schedulerPaused) && !enlarged) {
-      draw(Math.min(mtTemplate.duration * 0.45, 2));
-      return;
+    if (!enlarged) {
+      if (schedulerPaused) {
+        draw(Math.min(mtTemplate.duration * 0.45, 2));
+        return;
+      }
+      const offset = ((template.preview.seed || 1) % 7) * 0.35;
+      return titlePreviewScheduler.register(canvas, draw, mtTemplate.duration, offset);
     }
 
     let raf = 0;
     const start = performance.now();
     let lastDraw = 0;
-    const interval = enlarged ? 30 : 48;
+    const interval = 30;
     const offset = ((template.preview.seed || 1) % 7) * 0.35;
 
     const loop = (now: number) => {
@@ -164,7 +298,7 @@ export const LiveUniversalPreviewCanvas: React.FC<{
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [mtTemplate, mgTemplate, aspectRatio, inView, schedulerPaused, enlarged, template.preview.seed, fontTick]);
+  }, [mtTemplate, mgTemplate, aspectRatio, schedulerPaused, enlarged, template.preview.seed, fontTick]);
 
   if (mgTemplate && !enlarged) {
     const mgRatio = aspectRatio === '9:16' || aspectRatio === '1:1' ? aspectRatio : '16:9';
