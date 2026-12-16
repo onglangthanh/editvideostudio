@@ -1,0 +1,440 @@
+{
+  "entities": {
+    "ContentWorkspaceMeta": {
+      "title": "ContentWorkspaceMeta",
+      "description": "Metadata tổng quan, kết nối 6 danh mục Drive và thống kê quota Gemini của người dùng.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "globalKnowledgeVersion": {
+          "type": "number"
+        },
+        "connectionsMap": {
+          "type": "object"
+        },
+        "usageStats": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["ownerId", "globalKnowledgeVersion", "connectionsMap", "usageStats", "updatedAt"]
+    },
+    "KnowledgeDocument": {
+      "title": "KnowledgeDocument",
+      "description": "Lớp 2 - Metadata tài liệu đã quét/đồng bộ từ Google Drive (KnowledgeDocuments).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "marketing_books",
+            "management_books",
+            "psychology_books",
+            "industry_knowledge",
+            "writing_style",
+            "benchmark_articles"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "processingStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "pdfKind": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ocrStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "analysisStatus": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "categoryId", "name", "processingStatus", "payload", "createdAt", "updatedAt"]
+    },
+    "KnowledgeProfile": {
+      "title": "KnowledgeProfile",
+      "description": "Lớp 2 - Hồ sơ tri thức đã phân tích từ sách hoặc quy tắc nhóm (KnowledgeProfiles).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileType": {
+          "type": "string",
+          "enum": ["book_profile", "writing_style", "benchmark_articles", "industry_knowledge"]
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "profileType", "categoryId", "title", "confirmed", "payload", "createdAt", "updatedAt"]
+    },
+    "ResearchBatch": {
+      "title": "ResearchBatch",
+      "description": "Lớp 3 - Nhật ký đợt nghiên cứu chủ đề theo lô (ResearchBatches).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scopeMode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "targetCount": {
+          "type": "number"
+        },
+        "completedCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "running", "paused", "completed", "error"]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "scopeMode", "targetCount", "completedCount", "status", "payload", "createdAt", "updatedAt"]
+    },
+    "TopicBankItem": {
+      "title": "TopicBankItem",
+      "description": "Lớp 3 - Bản ghi độc lập trong Ngân hàng chủ đề 18 trường (TopicBank).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "categoryGroup": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "approved", "rejected", "archived", "in_article"]
+        },
+        "usageStatus": {
+          "type": "string",
+          "enum": ["unused", "planned", "drafted", "published"]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "title", "categoryGroup", "status", "usageStatus", "payload", "createdAt", "updatedAt"]
+    },
+    "TopicVersion": {
+      "title": "TopicVersion",
+      "description": "Lớp 3 - Lịch sử chỉnh sửa và tách nhánh chủ đề (TopicVersions).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "version": {
+          "type": "number"
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "topicId", "version", "payload", "createdAt"]
+    },
+    "ContentPlanItem": {
+      "title": "ContentPlanItem",
+      "description": "Lớp 4 - Kế hoạch nội dung và lịch đăng theo kênh (ContentPlans).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workflowStatus": {
+          "type": "string",
+          "enum": ["proposed", "approved", "planned", "writing", "reviewing", "ready", "published", "archived"]
+        },
+        "plannedDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "topicId", "workflowStatus", "plannedDate", "payload", "createdAt", "updatedAt"]
+    },
+    "ArticleItem": {
+      "title": "ArticleItem",
+      "description": "Lớp 4 - Bài viết hoàn chỉnh và các phiên bản kênh (Articles).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "reviewing", "approved", "published", "archived"]
+        },
+        "masterTitle": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "topicId", "status", "masterTitle", "payload", "createdAt", "updatedAt"]
+    },
+    "PublicationRecord": {
+      "title": "PublicationRecord",
+      "description": "Lớp 4 - Lịch sử xuất bản thực tế theo kênh và phiên bản (PublicationRecords).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "articleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["scheduled", "published", "archived"]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "object",
+          "format": "timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "articleId", "topicId", "channel", "status", "payload", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/contentState/summary": {
+      "schema": { "$ref": "#/entities/ContentWorkspaceMeta" },
+      "description": "Thông tin tổng quan 4 lớp, 6 kết nối Drive và bộ đếm Quota Gemini."
+    },
+    "/users/{userId}/knowledgeDocuments/{docId}": {
+      "schema": { "$ref": "#/entities/KnowledgeDocument" },
+      "description": "Danh sách tài liệu trích xuất từ Drive (Lớp 2)."
+    },
+    "/users/{userId}/knowledgeProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/KnowledgeProfile" },
+      "description": "Hồ sơ tri thức sách và quy tắc văn phong/ngành/bài chuẩn (Lớp 2)."
+    },
+    "/users/{userId}/researchBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/ResearchBatch" },
+      "description": "Đợt nghiên cứu chủ đề hàng loạt (Lớp 3)."
+    },
+    "/users/{userId}/topicBank/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicBankItem" },
+      "description": "Ngân hàng chủ đề độc lập (Lớp 3)."
+    },
+    "/users/{userId}/topicVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/TopicVersion" },
+      "description": "Lịch sử phiên bản chỉnh sửa và tách nhánh chủ đề (Lớp 3)."
+    },
+    "/users/{userId}/contentPlans/{planId}": {
+      "schema": { "$ref": "#/entities/ContentPlanItem" },
+      "description": "Bảng kế hoạch và lịch đăng nội dung (Lớp 4)."
+    },
+    "/users/{userId}/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/ArticleItem" },
+      "description": "Bài viết hoàn chỉnh phát triển từ chủ đề/kế hoạch (Lớp 4)."
+    },
+    "/users/{userId}/publicationRecords/{pubId}": {
+      "schema": { "$ref": "#/entities/PublicationRecord" },
+      "description": "Lịch sử xuất bản nội dung theo kênh và phiên bản (Lớp 4)."
+    }
+  }
+}

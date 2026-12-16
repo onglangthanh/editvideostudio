@@ -1,0 +1,8 @@
+{
+  "name": "V17 EDIT VIDEO",
+  "description": "Trình biên tập video nội bộ đa nền tảng dành cho bộ phận truyền thông Công ty Thiện Linh Plywood — cắt ghép video, chèn logo, phụ đề tiếng Việt, nhạc nền và xuất MP4 trực tiếp trên trình duyệt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

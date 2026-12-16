@@ -1,0 +1,265 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --studio-bg: #0B0C0E;
+    --studio-header-bg: #111317;
+    --studio-sidebar-bg: #14161B;
+    --studio-surface: #14161B;
+    --studio-panel: #1B1E25;
+    --studio-border-hex: #2A2E38;
+    --studio-border: rgba(255, 255, 255, 0.08);
+    --studio-border-subtle: rgba(255, 255, 255, 0.08);
+    --studio-gold: #D4A359;
+    --studio-gold-hover: #E2B874;
+    --studio-gold-contrast: #0B0C0E;
+    --studio-accent-soft: rgba(212, 163, 89, 0.14);
+    --studio-text: #F5F5F7;
+    --studio-muted: #9CA3AF;
+    --studio-scrollbar-track: #111317;
+    --studio-scrollbar-thumb: #2C303A;
+    --studio-hover-bg: rgba(255, 255, 255, 0.05);
+    --app-font-body: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
+    --app-font-display: 'Plus Jakarta Sans', 'Be Vietnam Pro', system-ui, sans-serif;
+    --app-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--app-font-body);
+    background-color: var(--studio-bg);
+    color: var(--studio-text);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--app-font-display);
+  }
+}
+
+.font-display {
+  font-family: var(--app-font-display);
+}
+
+.font-apple {
+  font-family: var(--app-font-body);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
+
+.font-mono-tabular {
+  font-family: var(--app-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom scrollbars for NLE timeline and sidebars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--studio-scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--studio-scrollbar-thumb);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--studio-muted);
+}
+
+/* Range slider styling */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--studio-border-hex);
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--studio-gold);
+  cursor: pointer;
+  border: 2px solid var(--studio-bg);
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--studio-gold);
+  cursor: pointer;
+  border: 2px solid var(--studio-bg);
+}
+
+/* Global component theme mappings when Admin applies a custom or preset App Theme */
+html[data-studio-theme-custom="true"] .bg-\[\#0B0C0E\],
+html[data-studio-theme-custom="true"] .bg-\[\#090A0D\] {
+  background-color: var(--studio-bg);
+}
+
+html[data-studio-theme-custom="true"] .bg-\[\#111317\],
+html[data-studio-theme-custom="true"] header.bg-\[\#14161B\],
+html[data-studio-theme-custom="true"] nav.bg-\[\#111317\] {
+  background-color: var(--studio-header-bg);
+}
+
+html[data-studio-theme-custom="true"] aside.bg-\[\#14161B\],
+html[data-studio-theme-custom="true"] aside.bg-\[\#111317\] {
+  background-color: var(--studio-sidebar-bg);
+}
+
+html[data-studio-theme-custom="true"] .bg-\[\#14161B\],
+html[data-studio-theme-custom="true"] .bg-\[\#121419\],
+html[data-studio-theme-custom="true"] .bg-\[\#13151B\] {
+  background-color: var(--studio-surface);
+}
+
+html[data-studio-theme-custom="true"] .bg-\[\#1B1E25\],
+html[data-studio-theme-custom="true"] .bg-\[\#161920\],
+html[data-studio-theme-custom="true"] .bg-\[\#181B22\],
+html[data-studio-theme-custom="true"] .bg-\[\#252A34\] {
+  background-color: var(--studio-panel);
+}
+
+html[data-studio-theme-custom="true"] .bg-\[\#D4A359\] {
+  background-color: var(--studio-gold);
+}
+
+html[data-studio-theme-custom="true"] .hover\:bg-\[\#E2B874\]:hover {
+  background-color: var(--studio-gold-hover);
+}
+
+html[data-studio-theme-custom="true"] .text-\[\#D4A359\],
+html[data-studio-theme-custom="true"] .text-\[\#E8C587\] {
+  color: var(--studio-gold);
+}
+
+html[data-studio-theme-custom="true"] .border-\[\#D4A359\] {
+  border-color: var(--studio-gold);
+}
+
+html[data-studio-theme-custom="true"] .text-\[\#F5F5F7\],
+html[data-studio-theme-custom="true"] .text-\[\#E5E7EB\],
+html[data-studio-theme-custom="true"] .text-\[\#D1D5DB\] {
+  color: var(--studio-text);
+}
+
+html[data-studio-theme-custom="true"] .text-\[\#9CA3AF\],
+html[data-studio-theme-custom="true"] .text-\[\#6B7280\] {
+  color: var(--studio-muted);
+}
+
+html[data-studio-theme-custom="true"] .bg-\[\#D4A359\].text-\[\#0B0C0E\],
+html[data-studio-theme-custom="true"] .text-\[\#0B0C0E\] {
+  color: var(--studio-gold-contrast);
+}
+
+html[data-studio-theme-mode="light"] .border-white\/10,
+html[data-studio-theme-mode="light"] .border-white\/12,
+html[data-studio-theme-mode="light"] .border-white\/8,
+html[data-studio-theme-mode="light"] .border-white\/6,
+html[data-studio-theme-mode="light"] .border-white\/15 {
+  border-color: var(--studio-border);
+}
+
+html[data-studio-theme-mode="light"] .bg-white\/\[0\.04\],
+html[data-studio-theme-mode="light"] .bg-white\/\[0\.03\],
+html[data-studio-theme-mode="light"] .bg-white\/5,
+html[data-studio-theme-mode="light"] .bg-white\/10 {
+  background-color: var(--studio-hover-bg);
+}
+
+/* Keep video canvas preview frames dark regardless of light/custom app theme */
+html[data-studio-theme-custom="true"] .studio-canvas-stage {
+  background-color: #090A0D !important;
+  color: #F5F5F7 !important;
+}
+
+@media (pointer: coarse) {
+  input[type="range"].studio-slider {
+    height: 8px;
+  }
+  input[type="range"].studio-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  input[type="range"].studio-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.mixer-checker-stage {
+  background-color: #0b0d12;
+  background-image:
+    linear-gradient(45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(255, 255, 255, 0.03) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.03) 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+
+@keyframes mixerSubtleFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(1.045);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.mixer-image-motion {
+  animation: mixerSubtleFloat 4.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mixer-image-motion {
+    animation: none;
+  }
+}
+
+

@@ -1,0 +1,537 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Primitives ===
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function isValidCategoryId(cat) {
+      return cat is string && cat in [
+        'marketing_books',
+        'management_books',
+        'psychology_books',
+        'industry_knowledge',
+        'writing_style',
+        'benchmark_articles'
+      ];
+    }
+
+    // === Entity Validation Blueprints ===
+
+    function isValidWorkspaceMeta(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'globalKnowledgeVersion',
+        'connectionsMap',
+        'usageStats',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'globalKnowledgeVersion',
+        'connectionsMap',
+        'usageStats',
+        'updatedAt'
+      ])
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.globalKnowledgeVersion is number
+      && data.globalKnowledgeVersion >= 1
+      && data.connectionsMap is map
+      && data.usageStats is map
+      && data.updatedAt == request.time;
+    }
+
+    function isValidKnowledgeDocument(data, userId, docId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'categoryId',
+        'name',
+        'processingStatus',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'categoryId',
+        'name',
+        'processingStatus',
+        'pdfKind',
+        'ocrStatus',
+        'analysisStatus',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == docId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && isValidCategoryId(data.categoryId)
+      && data.name is string
+      && data.name.size() >= 1
+      && data.name.size() <= 512
+      && data.processingStatus is string
+      && data.processingStatus.size() <= 40
+      && (!('pdfKind' in data) || (data.pdfKind is string && data.pdfKind.size() <= 40))
+      && (!('ocrStatus' in data) || (data.ocrStatus is string && data.ocrStatus.size() <= 40))
+      && (!('analysisStatus' in data) || (data.analysisStatus is string && data.analysisStatus.size() <= 40))
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidKnowledgeProfile(data, userId, profileId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'profileType',
+        'categoryId',
+        'title',
+        'confirmed',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'profileType',
+        'categoryId',
+        'title',
+        'confirmed',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == profileId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.profileType is string
+      && data.profileType in ['book_profile', 'writing_style', 'benchmark_articles', 'industry_knowledge']
+      && isValidCategoryId(data.categoryId)
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 512
+      && data.confirmed is bool
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidResearchBatch(data, userId, batchId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'scopeMode',
+        'targetCount',
+        'completedCount',
+        'status',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'scopeMode',
+        'targetCount',
+        'completedCount',
+        'status',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == batchId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.scopeMode is string
+      && data.scopeMode.size() <= 64
+      && data.targetCount is number
+      && data.targetCount >= 1
+      && data.targetCount <= 500
+      && data.completedCount is number
+      && data.completedCount >= 0
+      && data.status is string
+      && data.status in ['idle', 'running', 'paused', 'completed', 'error']
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidTopicBankItem(data, userId, topicId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'title',
+        'categoryGroup',
+        'status',
+        'usageStatus',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'title',
+        'categoryGroup',
+        'status',
+        'usageStatus',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == topicId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 512
+      && isValidCategoryId(data.categoryGroup)
+      && data.status is string
+      && data.status in ['proposed', 'approved', 'rejected', 'archived', 'in_article']
+      && data.usageStatus is string
+      && data.usageStatus in ['unused', 'planned', 'drafted', 'published']
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidTopicVersion(data, userId, versionId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'topicId',
+        'version',
+        'payload',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'topicId',
+        'version',
+        'payload',
+        'createdAt'
+      ])
+      && isValidId(data.id)
+      && data.id == versionId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && isValidId(data.topicId)
+      && data.version is number
+      && data.version >= 1
+      && data.payload is map
+      && data.createdAt == request.time;
+    }
+
+    function isValidContentPlan(data, userId, planId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'topicId',
+        'workflowStatus',
+        'plannedDate',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'topicId',
+        'workflowStatus',
+        'plannedDate',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == planId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && isValidId(data.topicId)
+      && data.workflowStatus is string
+      && data.workflowStatus in ['proposed', 'approved', 'planned', 'writing', 'reviewing', 'ready', 'published', 'archived']
+      && data.plannedDate is string
+      && data.plannedDate.size() <= 32
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidArticle(data, userId, articleId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'topicId',
+        'status',
+        'masterTitle',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'topicId',
+        'status',
+        'masterTitle',
+        'payload',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && data.id == articleId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && isValidId(data.topicId)
+      && data.status is string
+      && data.status in ['draft', 'reviewing', 'approved', 'published', 'archived']
+      && data.masterTitle is string
+      && data.masterTitle.size() >= 1
+      && data.masterTitle.size() <= 512
+      && data.payload is map
+      && data.createdAt is timestamp
+      && data.updatedAt == request.time;
+    }
+
+    function isValidPublicationRecord(data, userId, pubId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'articleId',
+        'topicId',
+        'channel',
+        'status',
+        'payload',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'articleId',
+        'topicId',
+        'channel',
+        'status',
+        'payload',
+        'createdAt'
+      ])
+      && isValidId(data.id)
+      && data.id == pubId
+      && data.ownerId is string
+      && data.ownerId == userId
+      && isValidId(data.articleId)
+      && isValidId(data.topicId)
+      && data.channel is string
+      && data.channel.size() >= 1
+      && data.channel.size() <= 64
+      && data.status is string
+      && data.status in ['scheduled', 'published', 'archived']
+      && data.payload is map
+      && data.createdAt == request.time;
+    }
+
+    // === User-Scoped Collections ===
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /contentState/summary {
+        allow get: if isOwner(userId);
+        allow list: if false;
+        allow create: if isOwner(userId) && isValidWorkspaceMeta(incoming(), userId);
+        allow update: if isOwner(userId)
+          && isValidWorkspaceMeta(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'globalKnowledgeVersion',
+            'connectionsMap',
+            'usageStats',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /knowledgeDocuments/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(docId)
+          && isValidKnowledgeDocument(incoming(), userId, docId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(docId)
+          && isValidKnowledgeDocument(incoming(), userId, docId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'processingStatus',
+            'pdfKind',
+            'ocrStatus',
+            'analysisStatus',
+            'payload',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /knowledgeProfiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(profileId)
+          && isValidKnowledgeProfile(incoming(), userId, profileId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(profileId)
+          && isValidKnowledgeProfile(incoming(), userId, profileId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title',
+            'confirmed',
+            'payload',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      match /researchBatches/{batchId} {
+        allow get: if isOwner(userId) && isValidId(batchId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(batchId)
+          && isValidResearchBatch(incoming(), userId, batchId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(batchId)
+          && isValidResearchBatch(incoming(), userId, batchId)
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'completedCount',
+            'status',
+            'payload',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(batchId);
+      }
+
+      match /topicBank/{topicId} {
+        allow get: if isOwner(userId) && isValidId(topicId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(topicId)
+          && isValidTopicBankItem(incoming(), userId, topicId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(topicId)
+          && isValidTopicBankItem(incoming(), userId, topicId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usageStatus', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'categoryGroup', 'status', 'usageStatus', 'payload', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(topicId);
+      }
+
+      match /topicVersions/{versionId} {
+        allow get: if isOwner(userId) && isValidId(versionId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(versionId)
+          && isValidTopicVersion(incoming(), userId, versionId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/topicBank/$(incoming().topicId));
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(versionId);
+      }
+
+      match /contentPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(planId)
+          && isValidContentPlan(incoming(), userId, planId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/topicBank/$(incoming().topicId));
+        allow update: if isOwner(userId)
+          && isValidId(planId)
+          && isValidContentPlan(incoming(), userId, planId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['workflowStatus', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['workflowStatus', 'plannedDate', 'payload', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /articles/{articleId} {
+        allow get: if isOwner(userId) && isValidId(articleId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(articleId)
+          && isValidArticle(incoming(), userId, articleId)
+          && incoming().createdAt == request.time;
+        allow update: if isOwner(userId)
+          && isValidId(articleId)
+          && isValidArticle(incoming(), userId, articleId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'masterTitle', 'payload', 'updatedAt'])
+          );
+        allow delete: if isOwner(userId) && isValidId(articleId);
+      }
+
+      match /publicationRecords/{pubId} {
+        allow get: if isOwner(userId) && isValidId(pubId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(pubId)
+          && isValidPublicationRecord(incoming(), userId, pubId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/articles/$(incoming().articleId));
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(pubId);
+      }
+    }
+  }
+}
