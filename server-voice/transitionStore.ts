@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type { VerifiedSessionUser } from './authStore.ts';
+import { getServerDataRootDir } from './serverStorage.ts';
 
 export type ServerTransitionCompatStatus = 'unknown' | 'supported' | 'unsupported';
 
@@ -110,7 +111,7 @@ export const SERVER_TRANSITION_ID_SET = new Set(
   SERVER_CANONICAL_TRANSITIONS.map((t) => t.id)
 );
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const TRANSITION_DB_FILE = path.resolve(DATA_DIR, 'transition-manager-db.json');
 
 function ensureDataDir(): void {

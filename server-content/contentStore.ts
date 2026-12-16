@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getServerDataRootDir } from '../server-voice/serverStorage.ts';
 import type {
   ContentArticleRecord,
   ContentAuditLogEntry,
@@ -18,7 +19,7 @@ import type {
   TopicVersionRecord,
 } from '../src/content-rd/types.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data', 'content-rd');
+const DATA_DIR = path.resolve(getServerDataRootDir(), 'content-rd');
 const LEGACY_STATE_FILE = path.resolve(DATA_DIR, 'state.json');
 const ENTITIES_DIR = path.resolve(DATA_DIR, 'entities');
 const CHUNKS_DIR = path.resolve(DATA_DIR, 'chunks');

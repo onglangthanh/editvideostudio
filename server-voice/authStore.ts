@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getServerDataRootDir } from './serverStorage.ts';
 
 export type ServerStudioRole = 'admin' | 'editor';
 
@@ -33,7 +34,7 @@ export interface VerifiedSessionUser {
   exp: number;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const AUTH_FILE = path.resolve(DATA_DIR, 'studio-auth.json');
 const SECRET_FILE = path.resolve(DATA_DIR, 'session-secret.key');
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24; // 24h

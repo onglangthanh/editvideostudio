@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type { VerifiedSessionUser } from './authStore.ts';
+import { getServerDataRootDir } from './serverStorage.ts';
 
 export type ServerMotionGroup =
   | 'carousel'
@@ -51,7 +52,7 @@ export interface ServerMotionDatabase {
   updatedAt: number;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const MOTION_DB_FILE = path.resolve(DATA_DIR, 'motion-templates.json');
 
 const VALID_GROUPS = new Set<ServerMotionGroup>([

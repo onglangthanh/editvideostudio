@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getServerDataRootDir } from './serverStorage.ts';
 import type {
   ProjectVoiceDefaultRecord,
   VoiceAuditAction,
@@ -28,7 +29,7 @@ export interface DefaultConflictErrorPayload {
   affectedProjects: ProjectVoiceDefaultRecord[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const DB_FILE = path.resolve(DATA_DIR, 'voice-library-db.json');
 const SAMPLES_DIR = path.resolve(DATA_DIR, 'voice-samples');
 const OUTPUTS_DIR = path.resolve(DATA_DIR, 'voice-outputs');

@@ -1,8 +1,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { getServerDataRootDir } from '../server-voice/serverStorage.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const DRIVE_KEY_FILE = path.resolve(DATA_DIR, 'drive-server-config.json');
 
 interface StoredDriveServerConfig {

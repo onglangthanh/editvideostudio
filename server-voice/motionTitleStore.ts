@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import type { VerifiedSessionUser } from './authStore.ts';
+import { getServerDataRootDir } from './serverStorage.ts';
 
 export type ServerMotionTitleCategory =
   | 'documentary'
@@ -67,7 +68,7 @@ interface ServerMotionTitleDb {
   updatedAt: number;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = getServerDataRootDir();
 const DB_FILE = path.resolve(DATA_DIR, 'motion-title-templates.json');
 
 const VALID_CATEGORIES = new Set<ServerMotionTitleCategory>([
