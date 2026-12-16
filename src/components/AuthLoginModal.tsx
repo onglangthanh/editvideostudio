@@ -313,13 +313,6 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
                   >
                     {busy ? 'Đang xác thực...' : 'Đăng nhập'}
                   </button>
-
-                  <div className="pt-1 text-center text-[11.5px] text-[#8E8E93] space-y-0.5">
-                    <div>Phân quyền tự động theo tài khoản</div>
-                    <div className="font-mono-tabular text-[#AEAEB2]">
-                      Thành viên: thanhvien / 123456 · Admin: admin / 2026
-                    </div>
-                  </div>
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-4">

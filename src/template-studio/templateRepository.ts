@@ -103,12 +103,9 @@ export interface StudioSessionInfo {
   isAdmin: boolean;
 }
 
-const DEFAULT_ADMIN_PIN = '2026';
-const DEFAULT_MEMBER_PASS = '123456';
 const SESSION_KEY_V1 = 'thien_linh_admin_session_v1';
 const SESSION_KEY_V2 = 'thien_linh_studio_session_v2';
 const SESSION_BACKEND_TOKEN_KEY = 'thien_linh_studio_backend_token_v1';
-const KEY_STUDIO_ACCOUNTS = 'studioAccounts_v1';
 
 let activeSessionToken: string | null = null;
 let activeBackendToken: string | null = null;
@@ -170,67 +167,6 @@ export function subscribeStudioSession(
   };
 }
 
-async function sha256Hex(text: string): Promise<string> {
-  const data = new TextEncoder().encode(text);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  return Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-}
-
-async function ensureAdminCredentialInitialized(): Promise<AdminCredentialRecord> {
-  const existing = await loadAuthMetaValue<AdminCredentialRecord>('adminCredential');
-  if (existing && existing.pinHash && existing.salt) {
-    return existing;
-  }
-  const salt = generateId('salt');
-  const pinHash = await sha256Hex(`${salt}:${DEFAULT_ADMIN_PIN}`);
-  const record: AdminCredentialRecord = {
-    salt,
-    pinHash,
-    updatedAt: Date.now(),
-  };
-  await saveAuthMetaValue('adminCredential', record);
-  return record;
-}
-
-async function ensureAccountsInitialized(): Promise<StudioAccountRecord[]> {
-  const existing = await loadAuthMetaValue<StudioAccountRecord[]>(KEY_STUDIO_ACCOUNTS);
-  if (Array.isArray(existing) && existing.length > 0) {
-    return existing;
-  }
-
-  const now = Date.now();
-  const legacyAdmin = await ensureAdminCredentialInitialized();
-  const memberSalt = generateId('salt');
-  const memberHash = await sha256Hex(`${memberSalt}:${DEFAULT_MEMBER_PASS}`);
-
-  const seeded: StudioAccountRecord[] = [
-    {
-      id: 'acc_admin_default',
-      username: 'admin',
-      displayName: 'Quản trị viên Thiện Linh',
-      role: 'admin',
-      salt: legacyAdmin.salt,
-      passwordHash: legacyAdmin.pinHash,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'acc_member_default',
-      username: 'thanhvien',
-      displayName: 'Thành viên Thiện Linh',
-      role: 'editor',
-      salt: memberSalt,
-      passwordHash: memberHash,
-      createdAt: now,
-      updatedAt: now,
-    },
-  ];
-  await saveAuthMetaValue(KEY_STUDIO_ACCOUNTS, seeded);
-  return seeded;
-}
-
 async function applyAuthenticatedServerUser(
   user: {
     userId: string;
@@ -279,7 +215,6 @@ async function applyAuthenticatedServerUser(
 
 export async function initializeAuthSession(): Promise<StudioSessionInfo> {
   const startEpoch = authEpoch;
-  await ensureAccountsInitialized().catch(() => []);
   try {
     const res = await fetch('/api/auth/session', {
       method: 'GET',
@@ -639,7 +574,7 @@ export async function authenticateAdminPin(
     if (!res.ok || !data.ok || !data.user || !data.token) {
       return {
         ok: false,
-        message: data.message || 'Mã PIN quản trị chưa chính xác. (Mã mặc định lần đầu: 2026)',
+        message: data.message || 'Mã PIN quản trị chưa chính xác.',
       };
     }
     await applyAuthenticatedServerUser(data.user, data.token);

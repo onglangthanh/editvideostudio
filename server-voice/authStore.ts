@@ -97,32 +97,63 @@ function atomicWriteJson(filePath: string, payload: unknown): void {
   }
 }
 
+const DEFAULT_ADMIN_SCRYPT = {
+  salt: 'ecd566f6ceb32a1c4120fdfdd5be8632',
+  hash: '7d9c74c94d9785f0959942c504d6a1655f810d4c0c81a7f272236e7e8361094fbcc32cee89875175abf65545216764d7182bcd947d663df8f73d0f95950c9826',
+};
+
+const DEFAULT_MEMBER_SCRYPT = {
+  salt: '9c0ff769b95ce8fd4325ec5595811680',
+  hash: '1a77b039ea14c9a6d44ea5f1e0e099b2521afcf9969f545705c4927e8822ab7e6f44fa220ba22d433ce6df220b3b066468077aad8e02ba480bc11a6610dd54f7',
+};
+
+function createDefaultAdminAccount(now = Date.now()): ServerStudioAccount {
+  const adminUsername =
+    (process.env.STUDIO_ADMIN_USERNAME || 'minhosaki').trim().toLowerCase() || 'minhosaki';
+  const envAdminPass = (
+    process.env.STUDIO_ADMIN_PASSWORD ||
+    process.env.STUDIO_ADMIN_DEFAULT_PIN ||
+    ''
+  ).trim();
+  const adminSalt = envAdminPass
+    ? crypto.randomBytes(16).toString('hex')
+    : DEFAULT_ADMIN_SCRYPT.salt;
+  const adminHash = envAdminPass
+    ? hashPasswordScrypt(envAdminPass, adminSalt)
+    : DEFAULT_ADMIN_SCRYPT.hash;
+
+  return {
+    id: 'acc_admin_default',
+    username: adminUsername,
+    displayName: 'Quản trị viên Thiện Linh',
+    role: 'admin',
+    salt: adminSalt,
+    passwordHash: adminHash,
+    hashAlgo: 'scrypt',
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 function createInitialAccounts(): ServerStudioAccount[] {
   const now = Date.now();
-  const adminSalt = crypto.randomBytes(16).toString('hex');
-  const memberSalt = crypto.randomBytes(16).toString('hex');
-  const defaultAdminPin = (process.env.STUDIO_ADMIN_DEFAULT_PIN || '2026').trim() || '2026';
-  const defaultMemberPass = (process.env.STUDIO_MEMBER_DEFAULT_PASS || '123456').trim() || '123456';
+  const envMemberPass = (process.env.STUDIO_MEMBER_DEFAULT_PASS || '').trim();
+  const memberSalt = envMemberPass
+    ? crypto.randomBytes(16).toString('hex')
+    : DEFAULT_MEMBER_SCRYPT.salt;
+  const memberHash = envMemberPass
+    ? hashPasswordScrypt(envMemberPass, memberSalt)
+    : DEFAULT_MEMBER_SCRYPT.hash;
 
   return [
-    {
-      id: 'acc_admin_default',
-      username: 'admin',
-      displayName: 'Quản trị viên Thiện Linh',
-      role: 'admin',
-      salt: adminSalt,
-      passwordHash: hashPasswordScrypt(defaultAdminPin, adminSalt),
-      hashAlgo: 'scrypt',
-      createdAt: now,
-      updatedAt: now,
-    },
+    createDefaultAdminAccount(now),
     {
       id: 'acc_member_default',
       username: 'thanhvien',
       displayName: 'Thành viên Thiện Linh',
       role: 'editor',
       salt: memberSalt,
-      passwordHash: hashPasswordScrypt(defaultMemberPass, memberSalt),
+      passwordHash: memberHash,
       hashAlgo: 'scrypt',
       createdAt: now,
       updatedAt: now,
@@ -149,6 +180,19 @@ export function loadServerAccounts(): ServerStudioAccount[] {
     const raw = fs.readFileSync(AUTH_FILE, 'utf8');
     const parsed = JSON.parse(raw) as { accounts?: ServerStudioAccount[] };
     if (Array.isArray(parsed.accounts) && parsed.accounts.length > 0) {
+      const legacyDefaultAdminIdx = parsed.accounts.findIndex(
+        (acc) => acc.id === 'acc_admin_default' && acc.username.toLowerCase() === 'admin'
+      );
+      if (legacyDefaultAdminIdx >= 0) {
+        const nextAdmin = createDefaultAdminAccount();
+        const migrated = parsed.accounts.map((acc, idx) =>
+          idx === legacyDefaultAdminIdx ? nextAdmin : acc
+        );
+        inMemoryAccountsCache = migrated;
+        atomicWriteJson(AUTH_FILE, { accounts: migrated });
+        return migrated;
+      }
+
       const hasValidAdmin = parsed.accounts.some(
         (acc) =>
           acc.role === 'admin' &&
@@ -162,9 +206,13 @@ export function loadServerAccounts(): ServerStudioAccount[] {
         return parsed.accounts;
       }
       // Repair missing or corrupted admin account while keeping existing accounts
-      const fallbackAdmin = createInitialAccounts()[0];
+      const fallbackAdmin = createDefaultAdminAccount();
       const repaired = [
-        ...parsed.accounts.filter((a) => a.username.toLowerCase() !== 'admin'),
+        ...parsed.accounts.filter(
+          (a) =>
+            a.id !== 'acc_admin_default' &&
+            a.username.toLowerCase() !== fallbackAdmin.username.toLowerCase()
+        ),
         fallbackAdmin,
       ];
       inMemoryAccountsCache = repaired;
